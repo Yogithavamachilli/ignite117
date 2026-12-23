@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}Sign In — FIXORA{% endblock %}
+{% block body %}
+<div class="auth-shell">
+  <!-- Left Hero Panel (Inspired by CivicWise split-screen layout) -->
+  <section class="auth-hero">
+    <div class="auth-brand">
+      <div class="brand-mark">F</div>
+      <h1>FIXORA</h1>
+    </div>
+    <p class="auth-tagline" data-i18n="tagline">Report. Track. Resolve.</p>
+    <p class="auth-city" data-i18n="city">Vizianagaram, Andhra Pradesh • AI Civic Complaint Platform</p>
+
+    <div class="auth-features">
+      <div class="auth-feature-card">
+        <span class="fi-icon">📍</span>
+        <strong data-i18n="f1_t">GPS Reporting</strong>
+        <span data-i18n="f1_s">Vizianagaram map pinning</span>
+      </div>
+      <div class="auth-feature-card">
+        <span class="fi-icon">📷</span>
+        <strong data-i18n="f2_t">Photo Evidence</strong>
+        <span data-i18n="f2_s">Verified JPG/PNG uploads</span>
+      </div>
+      <div class="auth-feature-card">
+        <span class="fi-icon">🤖</span>
+        <strong data-i18n="f3_t">AI Duplicate Detection</strong>
+        <span data-i18n="f3_s">TF-IDF + LSA + Haversine</span>
+      </div>
+      <div class="auth-feature-card">
+        <span class="fi-icon">🌐</span>
+        <strong data-i18n="f4_t">Multilingual</strong>
+        <span data-i18n="f4_s">English, Telugu &amp; Tanglish</span>
+      </div>
+    </div>
+
+    <div style="margin-top:28px;font-size:12px;opacity:0.78;max-width:460px;">
+      Hackathon Demonstration Mode: Preloaded with <strong>520 synthetic complaints</strong>, <strong>32 ground-truth incident groups</strong>, <strong>DBSCAN hotspot clustering</strong>, and <strong>13 synthetic demo accounts</strong> — zero external APIs required.
+    </div>
+  </section>
+
+  <!-- Right Auth Panel -->
+  <section class="auth-panel">
+    <div class="lang-toggle-float">
+      <button type="button" class="btn btn-outline btn-sm" data-lang-toggle>EN / తెలుగు</button>
+    </div>
+
+    <div class="auth-card">
+      <h2 data-i18n="sign_in_title">Sign in to FIXORA</h2>
+      <p class="sub" data-i18n="sign_in_sub">Access your civic dashboard or municipal control room.</p>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tab-signin" data-i18n="sign_in_tab">Sign In</button>
+        <button type="button" class="auth-tab" id="tab-signup" data-i18n="sign_up_tab">Create Account</button>
+      </div>
+
+      <div id="auth-error" style="display:none;background:#fee2e2;color:#991b1b;padding:9px 12px;border-radius:8px;font-size:12.5px;margin-bottom:14px;"></div>
+
+      <!-- Sign In Form -->
+      <form id="signin-form">
+        <div class="field">
+          <label for="login-email" data-i18n="email_label">Email, Mobile Number, or User ID</label>
+          <input class="input" id="login-email" type="text" placeholder="admin@fixora.demo or ravi.kumar@fixora.demo" required>
+        </div>
+        <div class="field">
+          <label for="login-password" data-i18n="password_label">Password</label>
+          <input class="input" id="login-password" type="password" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" id="signin-btn" data-i18n="sign_in_btn">Sign In</button>
+      </form>
+
+      <!-- Sign Up Form (Always creates citizen role) -->
+      <form id="signup-form" style="display:none;">
+        <div class="field">
+          <label for="su-name">Full Name</label>
+          <input class="input" id="su-name" type="text" placeholder="e.g., Srinivas Reddy" required>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="su-email">Email</label>
+            <input class="input" id="su-email" type="email" placeholder="you@example.com" required>
+          </div>
+          <div class="field">
+            <label for="su-phone">Mobile Number</label>
+            <input class="input" id="su-phone" type="text" placeholder="+91-98765-43210" required>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="su-nb">Neighborhood</label>
+            <select class="select" id="su-nb">
+              <option>RTC Complex</option>
+              <option>Railway Station</option>
+              <option>Three Lantern Junction</option>
+              <option>Clock Tower &amp; Fort Area</option>
+              <option>Balaji Nagar</option>
+              <option>Dasannapeta</option>
+              <option>Phool Bagh</option>
+              <option>Contonment</option>
+              <option>Kotha Agraharam</option>
+              <option>Collectorate &amp; Ring Road</option>
+              <option>VUDA Colony</option>
+              <option>Gajularega</option>
+              <option>Babametta</option>
+              <option>Ayodhya Nagar</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="su-lang">Preferred Language</label>
+            <select class="select" id="su-lang">
+              <option value="en">English</option>
+              <option value="te">Telugu (తెలుగు)</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="su-pw">Password (min 6 chars)</label>
+          <input class="input" id="su-pw" type="password" placeholder="Create password" minlength="6" required>
+        </div>
+        <button type="submit" class="btn btn-teal btn-block" id="signup-btn" data-i18n="create_btn">Create Citizen Account</button>
+      </form>
+
+      <!-- Quick Synthetic Demo Picker -->
+      <div class="demo-box">
+        <strong data-i18n="demo_title">Synthetic Hackathon Demo Accounts</strong>
+        <div style="margin-top:3px;font-size:11.5px;">
+          Click any account below to auto-fill credentials (all accounts are clearly synthetic demo users).
+        </div>
+        <div class="demo-quick-grid" id="demo-accounts-grid">
+          <div style="grid-column:span 2;color:#64748b;font-size:11.5px;">Loading demo accounts...</div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const errBox = document.getElementById("auth-error");
+  const signinForm = document.getElementById("signin-form");
+  const signupForm = document.getElementById("signup-form");
+  const tabIn = document.getElementById("tab-signin");
+  const tabUp = document.getElementById("tab-signup");
+
+  function showErr(msg) {
+    errBox.textContent = msg;
+    errBox.style.display = "block";
+  }
+  function clearErr() { errBox.style.display = "none"; }
+
+  tabIn.addEventListener("click", () => {
+    tabIn.classList.add("active"); tabUp.classList.remove("active");
+    signinForm.style.display = "block"; signupForm.style.display = "none";
+    clearErr();
+  });
+  tabUp.addEventListener("click", () => {
+    tabUp.classList.add("active"); tabIn.classList.remove("active");
+    signupForm.style.display = "block"; signinForm.style.display = "none";
+    clearErr();
+  });
+
+  signinForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearErr();
+    const btn = document.getElementById("signin-btn");
+    btn.disabled = true;
+    try {
+      const res = await FixoraUI.api("/api/auth/login", {
+        method: "POST",
+        body: {
+          email: document.getElementById("login-email").value.trim(),
+          password: document.getElementById("login-password").value,
+        },
+      });
+      window.location.href = res.redirect || "/";
+    } catch (err) {
+      showErr(err.message);
+      btn.disabled = false;
+    }
+  });
+
+  signupForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearErr();
+    const btn = document.getElementById("signup-btn");
+    btn.disabled = true;
+    try {
+      const res = await FixoraUI.api("/api/auth/signup", {
+        method: "POST",
+        body: {
+          full_name: document.getElementById("su-name").value.trim(),
+          email: document.getElementById("su-email").value.trim(),
+          phone: document.getElementById("su-phone").value.trim(),
+          neighborhood: document.getElementById("su-nb").value,
+          preferred_language: document.getElementById("su-lang").value,
+          password: document.getElementById("su-pw").value,
+        },
+      });
+      window.location.href = res.redirect || "/citizen";
+    } catch (err) {
+      showErr(err.message);
+      btn.disabled = false;
+    }
+  });
+
+  // Load safe public synthetic demo accounts list for 1-click live demo switching
+  FixoraUI.api("/api/demo/accounts").then((data) => {
+    const grid = document.getElementById("demo-accounts-grid");
+    grid.innerHTML = data.accounts.map((a) => {
+      const isAdmin = a.role === "admin";
+      const pw = isAdmin ? "FixoraAdmin@2026" : "Citizen@2026";
+      return `<button type="button" class="demo-chip ${isAdmin ? "admin" : ""}" data-email="${FixoraUI.escapeHtml(a.email)}" data-pw="${pw}">
+        <div><strong>${isAdmin ? "🛡️ ADMIN" : "👤 " + FixoraUI.escapeHtml(a.user_code)}</strong> — ${FixoraUI.escapeHtml(a.full_name.split(" (")[0])}</div>
+        <div style="color:#64748b;">${FixoraUI.escapeHtml(a.email)} • ${isAdmin ? "Admin" : FixoraUI.escapeHtml(a.neighborhood)}</div>
+      </button>`;
+    }).join("");
+    grid.querySelectorAll("button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tabIn.click();
+        document.getElementById("login-email").value = btn.dataset.email;
+        document.getElementById("login-password").value = btn.dataset.pw;
+        FixoraUI.toast("Demo credentials filled — click Sign In", "info");
+      });
+    });
+  }).catch(() => {});
+})();
+</script>
+{% endblock %}

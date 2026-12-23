@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+{% block title %}Complaint Details — FIXORA{% endblock %}
+{% block body %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-mark dark">F</div>
+      <div><span class="title">FIXORA</span><span class="sub">Incident Detail</span></div>
+    </div>
+    <ul class="nav-list">
+      {% if user.role == 'admin' %}
+      <li><a class="nav-item" href="/admin">← Back to Admin Dashboard</a></li>
+      {% else %}
+      <li><a class="nav-item" href="/citizen">← Back to My Reports</a></li>
+      {% endif %}
+    </ul>
+    <div class="sidebar-footer">
+      <div class="user-pill">
+        <div class="avatar">{{ user.full_name[0]|upper }}</div>
+        <div class="user-pill-info">
+          <strong>{{ user.full_name }}</strong>
+          <span>{{ user.user_code }} • {{ user.role|capitalize }}</span>
+        </div>
+      </div>
+      <button type="button" class="btn btn-outline btn-block btn-sm" id="btn-logout">Log Out</button>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="btn btn-outline btn-sm mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <strong id="hdr-code">Loading complaint...</strong>
+      </div>
+      <div class="topbar-right">
+        <a class="btn btn-outline btn-sm" href="{{ '/admin' if user.role == 'admin' else '/citizen' }}">← All Complaints</a>
+      </div>
+    </header>
+
+    <main class="page-content">
+      <!-- 3-Column Split View (Inspired by Fix.bm reference mockup) -->
+      <div class="detail-split">
+        <!-- Column 1: Description, Actions & Timeline -->
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;" id="dt-badges"></div>
+            <h1 id="dt-title" style="margin:0 0 8px;font-size:21px;">Loading...</h1>
+            <p id="dt-meta" style="font-size:12px;color:#64748b;margin:0 0 12px;"></p>
+            <p id="dt-desc" style="font-size:14px;color:#1e293b;margin:0 0 14px;line-height:1.6;"></p>
+            <div id="dt-res-note" style="display:none;background:#d1fae5;color:#065f46;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:12px;"></div>
+            <div id="dt-actions" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Status Lifecycle History</h3><span class="muted">Persistent audit log</span></div>
+            <ul class="timeline" id="dt-timeline"></ul>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Related Incident Group &amp; AI Matches</h3></div>
+            <div id="dt-related"></div>
+          </div>
+        </div>
+
+        <!-- Column 2: Metadata, Priority Breakdown, Admin Update & Evidence Photos -->
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card" id="admin-update-card" style="display:none;border-color:#93c5fd;background:#f8fbff;">
+            <div class="card-header"><h3>🛡️ Update Status (Admin)</h3></div>
+            <div class="field">
+              <label for="adm-status">New Status</label>
+              <select class="select" id="adm-status">
+                {% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="field">
+              <label for="adm-team">Assigned Team</label>
+              <input class="input" id="adm-team" placeholder="e.g., Ward Engineering Team A">
+            </div>
+            <div class="field">
+              <label for="adm-note">Status / Resolution Note</label>
+              <textarea class="textarea" id="adm-note" style="min-height:68px;" placeholder="Add update or resolution note (sent to reporter & supporters)..."></textarea>
+            </div>
+            <button type="button" class="btn btn-primary btn-block" id="btn-adm-update">Save Status &amp; Notify Citizens</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Transparent Priority Score</h3><span id="dt-prio-badge"></span></div>
+            <div id="dt-prio-factors"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h3>Photograph Evidence</h3></div>
+            <div class="photo-grid" id="dt-photos"></div>
+            <form id="photo-upload-form" style="margin-top:12px;display:none;" enctype="multipart/form-data">
+              <label style="font-size:12px;font-weight:600;color:#475569;display:block;margin-bottom:4px;">Upload Evidence (JPG/PNG, max 5MB)</label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="file" class="input" id="up-photo-file" accept=".jpg,.jpeg,.png" style="flex:1;" required>
+                <button type="submit" class="btn btn-outline btn-sm">Upload</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card" id="dt-feedback-card" style="display:none;">
+            <div class="card-header"><h3>Resolution Feedback</h3></div>
+            <div id="dt-feedback-list"></div>
+          </div>
+        </div>
+
+        <!-- Column 3: Interactive Location Map -->
+        <div class="card" style="padding:14px;">
+          <div class="card-header" style="margin-bottom:8px;">
+            <h3>Geographic Location</h3>
+            <span class="muted" id="dt-coords"></span>
+          </div>
+          <div id="detail-map" class="map-container" style="height:490px;"></div>
+          <div style="margin-top:8px;font-size:12px;color:#475569;" id="dt-loc-text"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const CID = {{ complaint_id }};
+  document.getElementById("btn-logout").addEventListener("click", async () => {
+    const r = await FixoraUI.api("/api/auth/logout", { method: "POST" });
+    window.location.href = r.redirect || "/login";
+  });
+
+  async function loadDetail() {
+    try {
+      const data = await FixoraUI.api(`/api/complaints/${CID}`);
+      const c = data.complaint;
+      const perms = data.permissions;
+      const esc = FixoraUI.escapeHtml;
+
+      document.getElementById("hdr-code").textContent = `${c.complaint_code} • ${c.category}`;
+      document.getElementById("dt-title").textContent = c.title;
+      document.getElementById("dt-desc").textContent = c.description;
+      document.getElementById("dt-meta").innerHTML =
+        `Reported by <strong>${esc(c.reporter_name)}</strong> on ${FixoraUI.fmtDateTime(c.created_at)} • Neighborhood: <strong>${esc(c.neighborhood)}</strong>` +
+        (c.assigned_to ? ` • Team: <strong>${esc(c.assigned_to)}</strong>` : "") +
+        (c.reporter_phone ? `<br>Contact (Private): ${esc(c.reporter_phone)} • ${esc(c.reporter_email || "")}` : "");
+
+      document.getElementById("dt-badges").innerHTML = [
+        FixoraUI.statusBadge(c.status),
+        FixoraUI.prioBadge(c.priority_level),
+        FixoraUI.langBadge(c.language),
+        `<span class="badge" style="background:#f1f5f9;color:#334155;">${esc(c.category)}</span>`,
+        `<span class="badge" style="background:#eff6ff;color:#1d4ed8;">👥 ${c.support_count} support${c.support_count === 1 ? "" : "s"}</span>`,
+        c.is_recurring ? `<span class="badge badge-reopened">Recurring</span>` : "",
+        c.is_synthetic ? `<span class="badge" style="background:#fef3c7;color:#92400e;">Synthetic Demo</span>` : "",
+      ].join("");
+
+      if (c.resolution_notes) {
+        const rn = document.getElementById("dt-res-note");
+        rn.style.display = "block";
+        rn.innerHTML = `<strong>Resolution Note:</strong> ${esc(c.resolution_notes)}`;
+      }
+
+      // Action buttons
+      const act = document.getElementById("dt-actions");
+      act.innerHTML = "";
+      if (perms.can_join) {
+        const jb = document.createElement("button");
+        jb.className = "btn btn-teal btn-sm";
+        jb.textContent = "🤝 Join This Incident (+1 Support)";
+        jb.onclick = async () => {
+          try {
+            const res = await FixoraUI.api(`/api/complaints/${CID}/join`, { method: "POST", body: {} });
+            FixoraUI.toast(`Joined! Support count is now ${res.support_count}.`, "success");
+            loadDetail();
+          } catch (e) { FixoraUI.toast(e.message, "error"); }
+        };
+        act.appendChild(jb);
+      }
+      if (perms.can_reopen) {
+        const rb = document.createElement("button");
+        rb.className = "btn btn-danger-outline btn-sm";
+        rb.textContent = "Reopen Issue";
+        rb.onclick = async () => {
+          const reason = prompt("Why does this resolved issue need to be reopened?", "Problem persists at location.");
+          if (!reason) return;
+          try {
+            await FixoraUI.api(`/api/complaints/${CID}/reopen`, { method: "POST", body: { reason } });
+            FixoraUI.toast("Complaint reopened.", "warn");
+            loadDetail();
+          } catch (e) { FixoraUI.toast(e.message, "error"); }
+        };
+        act.appendChild(rb);
+      }
+
+      // Timeline
+      document.getElementById("dt-timeline").innerHTML = data.status_history.map((h) => `
+        <li>
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+            <strong>${esc(h.new_status)}</strong>
+            <span style="font-size:11px;color:#64748b;">${FixoraUI.fmtDateTime(h.created_at)}</span>
+          </div>
+          <div style="font-size:12.5px;color:#475569;margin-top:2px;">${esc(h.note || "")}</div>
+          <div style="font-size:11px;color:#94a3b8;">by ${esc(h.actor_name || "System")} (${esc(h.actor_role || "system")})</div>
+        </li>
+      `).join("");
+
+      // Priority breakdown
+      const pb = data.priority_breakdown;
+      document.getElementById("dt-prio-badge").innerHTML = `${FixoraUI.prioBadge(pb.level)} <strong>${pb.score}/100</strong>`;
+      const f = pb.factors;
+      document.getElementById("dt-prio-factors").innerHTML = [
+        ["Frequency & Support", f.frequency_pts, f.frequency_max, `${f.effective_reports} report(s)/support(s)`, "#1258b8"],
+        ["Category & Urgency", f.urgency_pts, f.urgency_max, f.urgency_keywords.length ? `Keywords: ${f.urgency_keywords.join(", ")}` : "Baseline category urgency", "#e11d48"],
+        ["Location Footfall", f.location_pts, f.location_max, f.landmark_hits.length ? `Landmarks: ${f.landmark_hits.join(", ")}` : (f.is_recurring ? "Recurring area" : "Standard area"), "#d97706"],
+        ["Days Unresolved", f.age_pts, f.age_max, `${f.days_open} days since submission`, "#059669"],
+      ].map(([lbl, v, mx, sub, col]) => `
+        <div class="factor-row">
+          <div class="factor-label"><span><strong>${lbl}</strong></span><span>${v} / ${mx} pts</span></div>
+          <div class="progress-track"><div class="progress-fill" style="width:${Math.min(100, (v/mx)*100)}%;background:${col};"></div></div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px;">${esc(sub)}</div>
+        </div>
+      `).join("");
+
+      // Photos
+      const photoBox = document.getElementById("dt-photos");
+      if (data.photos.length) {
+        photoBox.innerHTML = data.photos.map((p) => `
+          <div class="photo-card">
+            <img src="${esc(p.file_path)}" alt="${esc(p.caption)}" loading="lazy">
+            <div class="cap">${p.is_synthetic ? "⚠️ <strong>Synthetic Demo:</strong> " : ""}${esc(p.caption)}</div>
+          </div>
+        `).join("");
+      } else {
+        photoBox.innerHTML = `<div class="empty-state" style="padding:18px;grid-column:1/-1;">No photographs attached yet.</div>`;
+      }
+      if (perms.is_admin || perms.is_owner) {
+        document.getElementById("photo-upload-form").style.display = "block";
+      }
+
+      // Related incidents & AI suggestions
+      const relBox = document.getElementById("dt-related");
+      let relHtml = "";
+      if (c.group_code) {
+        relHtml += `<div style="margin-bottom:8px;font-size:12.5px;">Group: <strong>${esc(c.group_code)}</strong> — ${esc(c.group_title || "")}</div>`;
+      }
+      if (data.related_incidents.length) {
+        relHtml += data.related_incidents.map((r) => `
+          <div style="padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px;align-items:center;">
+            <div>
+              <a href="/complaints/${r.id}"><strong>${esc(r.complaint_code)}</strong></a> ${FixoraUI.langBadge(r.language)}
+              <div style="font-size:12px;color:#475569;">${esc(r.title)}</div>
+            </div>
+            ${FixoraUI.statusBadge(r.status)}
+          </div>
+        `).join("");
+      }
+      if (data.duplicate_suggestions.length) {
+        relHtml += `<div style="margin-top:10px;font-size:12px;font-weight:600;color:#475569;">AI Duplicate Links (${data.duplicate_suggestions.length})</div>`;
+        relHtml += data.duplicate_suggestions.slice(0, 4).map((d) => `
+          <div style="padding:6px 10px;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;margin-top:5px;font-size:12px;">
+            <strong>${esc(d.other_code)}</strong> (${Math.round(d.combined_score * 100)}% match • ${Math.round(d.geo_distance_meters)}m) — <em>${esc(d.status)}</em>
+            <div style="color:#64748b;">${esc(d.other_title)}</div>
+          </div>
+        `).join("");
+      }
+      relBox.innerHTML = relHtml || `<div style="color:#64748b;font-size:12.5px;">No grouped or duplicate incidents linked to this complaint.</div>`;
+
+      // Admin update box
+      if (perms.is_admin) {
+        document.getElementById("admin-update-card").style.display = "block";
+        document.getElementById("adm-status").value = c.status;
+        document.getElementById("adm-team").value = c.assigned_to || "";
+      }
+
+      // Feedback
+      if (data.feedback && data.feedback.length) {
+        document.getElementById("dt-feedback-card").style.display = "block";
+        document.getElementById("dt-feedback-list").innerHTML = data.feedback.map((fb) => `
+          <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px 10px;margin-bottom:6px;font-size:12.5px;">
+            <strong>${"★".repeat(fb.rating)}${"☆".repeat(5 - fb.rating)}</strong>
+            ${fb.resolution_confirmed ? '<span class="badge badge-resolved">Confirmed</span>' : '<span class="badge badge-reopened">Persists</span>'}
+            <div style="color:#475569;margin-top:3px;">${esc(fb.comments || "No comment")}</div>
+          </div>
+        `).join("");
+      }
+
+      // Map
+      document.getElementById("dt-coords").textContent = `${Number(c.latitude).toFixed(5)}, ${Number(c.longitude).toFixed(5)}`;
+      document.getElementById("dt-loc-text").innerHTML = `<strong>Area:</strong> ${esc(c.neighborhood)} ${c.location_description ? " • " + esc(c.location_description) : ""} <span style="color:#92400e;">(Synthetic demo coords)</span>`;
+      new FixoraMap("detail-map", { singlePin: { lat: c.latitude, lon: c.longitude }, zoom: 1.5 });
+    } catch (err) {
+      document.getElementById("dt-title").textContent = "Unable to load complaint";
+      document.getElementById("dt-desc").textContent = err.message;
+    }
+  }
+
+  document.getElementById("btn-adm-update").addEventListener("click", async () => {
+    try {
+      const res = await FixoraUI.api(`/api/admin/complaints/${CID}/status`, {
+        method: "POST",
+        body: {
+          status: document.getElementById("adm-status").value,
+          assigned_to: document.getElementById("adm-team").value.trim(),
+          note: document.getElementById("adm-note").value.trim(),
+          resolution_notes: document.getElementById("adm-status").value === "Resolved" ? document.getElementById("adm-note").value.trim() : "",
+        },
+      });
+      FixoraUI.toast(`Status updated & ${res.notified_users} citizen(s) notified!`, "success");
+      document.getElementById("adm-note").value = "";
+      loadDetail();
+    } catch (e) { FixoraUI.toast(e.message, "error"); }
+  });
+
+  document.getElementById("photo-upload-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const file = document.getElementById("up-photo-file").files[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append("photo", file);
+    try {
+      await FixoraUI.api(`/api/complaints/${CID}/photos`, { method: "POST", body: fd });
+      FixoraUI.toast("Evidence photo uploaded!", "success");
+      document.getElementById("up-photo-file").value = "";
+      loadDetail();
+    } catch (err) { FixoraUI.toast(err.message, "error"); }
+  });
+
+  loadDetail();
+})();
+</script>
+{% endblock %}

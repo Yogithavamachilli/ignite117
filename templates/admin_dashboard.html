@@ -1,0 +1,380 @@
+{% extends "base.html" %}
+{% block title %}Admin Control Room — FIXORA{% endblock %}
+{% block body %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-mark dark">F</div>
+      <div>
+        <span class="title">FIXORA</span>
+        <span class="sub">Municipal Control Room</span>
+      </div>
+    </div>
+
+    <ul class="nav-list">
+      <li><button type="button" class="nav-item active" data-tab="overview">📊 <span>Overview &amp; Analytics</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="complaints">📋 <span>All Complaints</span> <span class="nav-badge blue" id="nav-total-comp">0</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="duplicates">🤖 <span>AI Duplicate Queue</span> <span class="nav-badge" id="nav-pending-dup" style="display:none;">0</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="threshold">🎚️ <span>Threshold Explorer</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="gis">🗺️ <span>GIS Map &amp; DBSCAN</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="evaluation">🎯 <span>AI Evaluation</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="groups">🗂️ <span>Incident Groups</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="feedback">⭐ <span>Feedback &amp; Users</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="demo">🚀 <span>Demo Guide &amp; Export</span></button></li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="user-pill">
+        <div class="avatar">A</div>
+        <div class="user-pill-info">
+          <strong>{{ user.full_name.split(' (')[0] }}</strong>
+          <span>{{ user.user_code }} • Administrator</span>
+        </div>
+      </div>
+      <button type="button" class="btn btn-outline btn-block btn-sm" id="btn-logout">Log Out</button>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="btn btn-outline btn-sm mobile-menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+        <div class="topbar-search">
+          <span>🔍</span>
+          <input type="text" id="global-search" placeholder="Search complaint ID, keyword, area...">
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button type="button" class="btn btn-outline btn-sm" data-lang-toggle>EN / తెలుగు</button>
+        <a class="btn btn-outline btn-sm" href="/api/admin/export/complaints.csv">⬇ CSV</a>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-refresh-all">↻ Refresh Data</button>
+      </div>
+    </header>
+
+    <div class="synthetic-banner">
+      <span>⚠️ <strong>Synthetic Demo Environment:</strong> All statistics, coordinates, photos &amp; complaints are calculated live from the SQLite database containing synthetic Vizianagaram demonstration records.</span>
+      <span>Zero paid APIs</span>
+    </div>
+
+    <main class="page-content">
+      <!-- TAB 1: OVERVIEW & ANALYTICS -->
+      <section class="section-panel active" id="panel-overview">
+        <div class="page-header">
+          <div>
+            <h1>Municipal Dashboard Overview</h1>
+            <p>Live analytics queried directly from FIXORA SQLite database — Vizianagaram, AP</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="admin-kpi-grid">
+          <div class="kpi-card"><div class="kpi-top"><span>Total Complaints</span><span>📋</span></div><div class="kpi-value" id="ak-total">—</div><div class="kpi-sub">All database records</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Incident Groups</span><span>🗂️</span></div><div class="kpi-value" id="ak-groups">—</div><div class="kpi-sub">Grouped related reports</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Pending AI Duplicates</span><span>🤖</span></div><div class="kpi-value" id="ak-pend-dup">—</div><div class="kpi-sub">Awaiting admin review</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Verified Duplicates</span><span>✅</span></div><div class="kpi-value" id="ak-ver-dup">—</div><div class="kpi-sub">Confirmed matches</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Supported Incidents</span><span>🤝</span></div><div class="kpi-value" id="ak-supp">—</div><div class="kpi-sub" id="ak-supp-sub">— total joins</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Recurring Hotspots</span><span>🔁</span></div><div class="kpi-value" id="ak-recur">—</div><div class="kpi-sub">Flagged recurring issues</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Registered Citizens</span><span>👥</span></div><div class="kpi-value" id="ak-cit">—</div><div class="kpi-sub">Active accounts</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Avg Feedback Rating</span><span>⭐</span></div><div class="kpi-value" id="ak-rating">—</div><div class="kpi-sub" id="ak-fb-sub">— responses</div></div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card"><div class="card-header"><h3>Complaints by Category</h3><span class="muted">Live count</span></div><div id="chart-category"></div></div>
+          <div class="card"><div class="card-header"><h3>Complaints by Status</h3><span class="muted">Lifecycle distribution</span></div><div id="chart-status"></div></div>
+        </div>
+
+        <div class="grid-main-side" style="margin-bottom:16px;">
+          <div class="card"><div class="card-header"><h3>Daily Complaint Submission Trend</h3><span class="muted">Actual timestamps</span></div><div id="chart-trend"></div></div>
+          <div class="card"><div class="card-header"><h3>Language Distribution</h3><span class="muted">Multilingual input</span></div><div id="chart-lang"></div></div>
+        </div>
+
+        <div class="grid-main-side">
+          <div class="card">
+            <div class="card-header"><h3>Recent Complaints</h3><button type="button" class="btn btn-outline btn-sm" id="btn-go-all-comp">View All →</button></div>
+            <div class="table-wrap"><table class="data-table" id="recent-table"><thead><tr><th>ID</th><th>Title</th><th>Category</th><th>Lang</th><th>Status</th><th>Priority</th></tr></thead><tbody></tbody></table></div>
+          </div>
+          <div class="card"><div class="card-header"><h3>Top Neighborhoods</h3><span class="muted">Geographic concentration</span></div><div id="chart-nb"></div></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ALL COMPLAINTS TABLE (Inspired by Tickets mockup #6) -->
+      <section class="section-panel" id="panel-complaints">
+        <div class="page-header">
+          <div>
+            <h1>All Civic Complaints</h1>
+            <p>Filter, search, inspect photographs, and update statuses with automatic citizen notifications</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="filter-bar">
+            <input type="text" class="input" id="f-search" placeholder="Search ID or keyword..." style="min-width:200px;">
+            <select class="select" id="f-cat"><option value="">All Categories</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+            <select class="select" id="f-status"><option value="">All Statuses</option>{% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+            <select class="select" id="f-nb"><option value="">All Neighborhoods</option>{% for n in neighborhoods %}<option value="{{ n.name }}">{{ n.name }}</option>{% endfor %}</select>
+            <select class="select" id="f-lang"><option value="">All Languages</option><option value="en">English</option><option value="te">Telugu</option><option value="mixed">TE-EN Mixed</option></select>
+            <select class="select" id="f-prio"><option value="">All Priorities</option><option>Critical</option><option>High</option><option>Medium</option><option>Low</option></select>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-apply-filters">Apply Filters</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-reset-filters">Reset</button>
+          </div>
+          <div style="font-size:12.5px;color:#64748b;margin-bottom:8px;">Showing <strong id="comp-showing-count">0</strong> of <strong id="comp-total-count">0</strong> matching complaints</div>
+          <div class="table-wrap">
+            <table class="data-table" id="all-complaints-table">
+              <thead>
+                <tr><th>ID</th><th>Subject &amp; Area</th><th>Category</th><th>Lang</th><th>Reporter</th><th>Status</th><th>Priority</th><th>Supports</th><th>Actions</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: AI DUPLICATE REVIEW QUEUE -->
+      <section class="section-panel" id="panel-duplicates">
+        <div class="page-header">
+          <div>
+            <h1>AI Duplicate Detection Review Queue</h1>
+            <p>Review uncertain multilingual matches generated by TF-IDF + Char N-gram + LSA + Haversine scoring</p>
+          </div>
+          <div class="chip-row">
+            <button type="button" class="btn btn-primary btn-sm dup-filter-btn" data-st="Pending">Pending</button>
+            <button type="button" class="btn btn-outline btn-sm dup-filter-btn" data-st="Approved">Approved</button>
+            <button type="button" class="btn btn-outline btn-sm dup-filter-btn" data-st="Rejected">Rejected</button>
+            <button type="button" class="btn btn-outline btn-sm dup-filter-btn" data-st="All">All</button>
+          </div>
+        </div>
+        <div id="dup-queue-container"></div>
+      </section>
+
+      <!-- TAB 4: SIMILARITY THRESHOLD EXPLORER (Problem Statement 1 #06) -->
+      <section class="section-panel" id="panel-threshold">
+        <div class="page-header">
+          <div>
+            <h1>Interactive Similarity Threshold Explorer</h1>
+            <p>Adjust the similarity threshold &amp; geographic radius to watch cluster membership merge or split live</p>
+          </div>
+        </div>
+
+        <div class="slider-panel">
+          <div class="grid-3">
+            <div>
+              <label style="font-size:12.5px;font-weight:700;">Similarity Threshold: <span id="lbl-thresh" style="color:#1258b8;">0.45</span></label>
+              <div class="slider-row">
+                <input type="range" id="rng-thresh" min="0.30" max="0.85" step="0.02" value="0.45">
+              </div>
+              <small style="color:#475569;">Lower = broader grouping • Higher = stricter matches</small>
+            </div>
+            <div>
+              <label style="font-size:12.5px;font-weight:700;">Geo Radius Filter: <span id="lbl-radius" style="color:#1258b8;">350m</span></label>
+              <div class="slider-row">
+                <input type="range" id="rng-radius" min="150" max="1500" step="50" value="350">
+              </div>
+              <small style="color:#475569;">Distant complaints outside radius are not merged</small>
+            </div>
+            <div>
+              <label style="font-size:12.5px;font-weight:700;">Category Filter (Optional)</label>
+              <select class="select" id="th-cat" style="margin-top:4px;"><option value="">All Categories</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-top"><span>Total Clusters</span></div><div class="kpi-value" id="th-clusters">—</div><div class="kpi-sub">Multi-member + singletons</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Multi-Member Groups</span></div><div class="kpi-value" id="th-multi">—</div><div class="kpi-sub">Duplicate incident candidates</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Clustered Complaints</span></div><div class="kpi-value" id="th-clustered">—</div><div class="kpi-sub">Grouped into incidents</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Isolated Singletons</span></div><div class="kpi-value" id="th-single">—</div><div class="kpi-sub">Unique incidents</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Largest Cluster Size</span></div><div class="kpi-value" id="th-largest">—</div><div class="kpi-sub">Reports in biggest group</div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Formed Semantic Clusters (Live Preview)</h3><span class="muted" id="th-model-meta"></span></div>
+          <div id="th-cluster-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 5: INTERACTIVE GIS MAP & DBSCAN -->
+      <section class="section-panel" id="panel-gis">
+        <div class="page-header">
+          <div>
+            <h1>Vizianagaram GIS Map &amp; DBSCAN Hotspot Clustering</h1>
+            <p>Geographic density clustering (Haversine metric) kept intentionally separate from semantic duplicate grouping</p>
+          </div>
+        </div>
+
+        <div class="slider-panel">
+          <div class="filter-bar" style="margin-bottom:8px;">
+            <select class="select" id="map-cat"><option value="">All Categories</option>{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+            <select class="select" id="map-status"><option value="">All Statuses</option>{% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+            <label style="font-size:12.5px;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="chk-heatmap"> Heatmap</label>
+            <label style="font-size:12.5px;display:flex;align-items:center;gap:5px;"><input type="checkbox" id="chk-clusters" checked> DBSCAN Clusters</label>
+            <label style="font-size:12.5px;font-weight:600;margin-left:8px;">EPS: <span id="lbl-eps">200m</span> <input type="range" id="rng-eps" min="150" max="1000" step="50" value="200" style="width:110px;vertical-align:middle;"></label>
+            <label style="font-size:12.5px;font-weight:600;">MinPts: <span id="lbl-minpts">5</span> <input type="range" id="rng-minpts" min="2" max="12" step="1" value="5" style="width:80px;vertical-align:middle;"></label>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-run-dbscan">Update GIS</button>
+          </div>
+          <div style="font-size:12px;color:#334155;" id="dbscan-summary">Loading spatial clusters...</div>
+        </div>
+
+        <div class="grid-main-side">
+          <div class="card" style="padding:14px;">
+            <div id="admin-gis-map" class="map-container" style="height:500px;"></div>
+            <div class="map-legend">
+              {% for cat, col in category_colors.items() %}
+              <span><span class="legend-dot" style="background:{{ col }}"></span>{{ cat }}</span>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="card" style="max-height:560px;overflow-y:auto;">
+            <div class="card-header"><h3>DBSCAN Density Clusters</h3><span class="muted">Hotspots &amp; counts</span></div>
+            <div id="dbscan-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: AI EVALUATION & METRICS -->
+      <section class="section-panel" id="panel-evaluation">
+        <div class="page-header">
+          <div>
+            <h1>AI Duplicate Detection Evaluation</h1>
+            <p>Measured dynamically against ground-truth incident labels (strictly separated from AI predictions)</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-rerun-eval">Re-run Evaluation</button>
+        </div>
+
+        <div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;padding:10px 14px;border-radius:10px;font-size:12.5px;margin-bottom:14px;" id="eval-disclaimer"></div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-top"><span>Precision</span></div><div class="kpi-value" id="ev-prec">—</div><div class="kpi-sub">Correct duplicate predictions</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Recall</span></div><div class="kpi-value" id="ev-rec">—</div><div class="kpi-sub">True duplicates captured</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>F1-Score</span></div><div class="kpi-value" id="ev-f1">—</div><div class="kpi-sub">Harmonic mean</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Cluster Purity</span></div><div class="kpi-value" id="ev-purity">—</div><div class="kpi-sub">Label consistency</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>True Positives</span></div><div class="kpi-value" id="ev-tp" style="color:#059669;">—</div><div class="kpi-sub">FP: <span id="ev-fp">—</span> • FN: <span id="ev-fn">—</span></div></div>
+        </div>
+
+        <div class="grid-main-side" style="margin-bottom:16px;">
+          <div class="card">
+            <div class="card-header"><h3>Combined Similarity Score Distribution</h3><span class="muted">Normalized % by class</span></div>
+            <div id="chart-sim-hist"></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Evaluation Methodology</h3></div>
+            <p style="font-size:12.5px;color:#334155;line-height:1.55;" id="ev-method"></p>
+            <div style="font-size:12px;color:#475569;margin-top:8px;" id="ev-meta"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card"><div class="card-header"><h3>✅ Sample Correctly Identified Duplicates</h3></div><div id="ev-correct-list"></div></div>
+          <div class="card"><div class="card-header"><h3>⚠️ False Positives &amp; Missed Pairs</h3></div><div id="ev-error-list"></div></div>
+        </div>
+      </section>
+
+      <!-- TAB 7: INCIDENT GROUPS -->
+      <section class="section-panel" id="panel-groups">
+        <div class="page-header">
+          <div>
+            <h1>Incident Groups</h1>
+            <p>Grouped multi-complaint incidents across Vizianagaram combining English, Telugu, and mixed reports</p>
+          </div>
+        </div>
+        <div id="incident-groups-container"></div>
+      </section>
+
+      <!-- TAB 8: FEEDBACK & USERS -->
+      <section class="section-panel" id="panel-feedback">
+        <div class="page-header">
+          <div>
+            <h1>Citizen Feedback &amp; Demo Accounts</h1>
+            <p>Resolution satisfaction ratings and registered accounts (passwords are never exposed)</p>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card">
+            <div class="card-header"><h3>Resolution Feedback Summary</h3><span class="muted" id="fb-summary-pill"></span></div>
+            <div id="fb-rating-bars"></div>
+          </div>
+          <div class="card" style="max-height:320px;overflow-y:auto;">
+            <div class="card-header"><h3>Recent Citizen Feedback</h3></div>
+            <div id="fb-items-list"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>Registered Users</h3><span class="muted">Synthetic demo users clearly marked</span></div>
+          <div class="table-wrap"><table class="data-table" id="users-table"><thead><tr><th>User ID</th><th>Name</th><th>Email</th><th>Mobile</th><th>Role</th><th>Neighborhood</th><th>Submitted</th><th>Joined</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </section>
+
+      <!-- TAB 9: DEMO GUIDE & DOWNLOADABLE EXPORTS -->
+      <section class="section-panel" id="panel-demo">
+        <div class="page-header">
+          <div>
+            <h1>Hackathon Demo Guide &amp; Easy Downloads</h1>
+            <p>Guided 10-step live demonstration workflow, downloadable datasets/DB backups, and safe demo reset</p>
+          </div>
+        </div>
+
+        <div class="grid-main-side">
+          <div class="card">
+            <h3 style="margin-top:0;">Live End-to-End Hackathon Demonstration (10 Steps)</h3>
+            <div class="demo-step"><strong>Step 1 — Citizen A submits Telugu report:</strong> Log in as <code>CIT-002 (lakshmi.p@fixora.demo)</code> and submit a pothole near RTC Complex in Telugu.</div>
+            <div class="demo-step"><strong>Step 2 — Citizen B submits English/Tanglish report:</strong> Log in as <code>CIT-001 (ravi.kumar@fixora.demo)</code> and submit <em>"RTC bus stand pakkana pedda gunta undi"</em>.</div>
+            <div class="demo-step"><strong>Step 3 — Live AI Duplicate Detection:</strong> Click <em>Check AI Duplicates First</em> — FIXORA detects cross-lingual similarity + Haversine proximity!</div>
+            <div class="demo-step"><strong>Step 4 — Join Existing Incident:</strong> Citizen B clicks <em>Join This Incident</em> to merge support instead of creating a redundant ticket.</div>
+            <div class="demo-step"><strong>Step 5 — Priority Boost:</strong> Support count increments automatically and transparent priority score recalculates.</div>
+            <div class="demo-step"><strong>Step 6 — Admin Verification:</strong> Switch to <code>ADM-001 (admin@fixora.demo)</code>, open <em>AI Duplicate Queue</em>, and click <strong>Approve</strong>.</div>
+            <div class="demo-step"><strong>Step 7 — Threshold &amp; GIS Analysis:</strong> Slide the <em>Threshold Explorer</em> and view the RTC cluster hotspot on <em>GIS Map &amp; DBSCAN</em>.</div>
+            <div class="demo-step"><strong>Step 8 — Resolve Incident:</strong> Open the complaint detail page and update status to <em>In Progress</em> → <em>Resolved</em> with notes.</div>
+            <div class="demo-step"><strong>Step 9 — Notifications Delivered:</strong> Both citizens immediately receive live status update notifications.</div>
+            <div class="demo-step"><strong>Step 10 — Feedback &amp; Reopen:</strong> Citizen confirms resolution with a star rating (or reopens if issue persists).</div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card">
+              <h3 style="margin-top:0;">Download Datasets &amp; Database</h3>
+              <p style="font-size:12.5px;color:#475569;">Download live exports directly from the persistent SQLite database:</p>
+              <div style="display:flex;flex-direction:column;gap:8px;">
+                <a class="btn btn-outline btn-block" href="/api/admin/export/complaints.csv">⬇ Complaints Dataset (CSV / Excel)</a>
+                <a class="btn btn-outline btn-block" href="/api/admin/export/complaints.json">⬇ Complaints Dataset (JSON)</a>
+                <a class="btn btn-outline btn-block" href="/api/admin/export/users.csv">⬇ Demo Users List (CSV)</a>
+                <a class="btn btn-outline btn-block" href="/api/admin/export/evaluation.json">⬇ AI Evaluation Report (JSON)</a>
+                <a class="btn btn-primary btn-block" href="/api/admin/export/fixora.db">⬇ SQLite Database Backup (.db)</a>
+              </div>
+            </div>
+
+            <div class="card" style="border-color:#fca5a5;background:#fff5f5;">
+              <h3 style="margin-top:0;color:#991b1b;">⚠️ Safe Demo Database Reset</h3>
+              <p style="font-size:12.5px;color:#7f1d1d;">
+                Restores the original 520 synthetic complaints, 13 demo accounts, duplicate queue, notifications, and feedback. This removes any test changes made during the live demo.
+              </p>
+              <div class="field">
+                <label>Type <code>RESET</code> to enable</label>
+                <input class="input" id="reset-confirm-input" placeholder="RESET">
+              </div>
+              <button type="button" class="btn btn-danger btn-block" id="btn-demo-reset">Reset &amp; Re-Seed Demo Database</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Quick Status Update Modal -->
+<div class="modal-backdrop" id="status-modal">
+  <div class="modal-box">
+    <h3 style="margin-top:0;">Update Complaint Status — <span id="sm-code"></span></h3>
+    <input type="hidden" id="sm-cid">
+    <div class="field"><label>New Status</label><select class="select" id="sm-status">{% for s in statuses %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>
+    <div class="field"><label>Assigned Team</label><input class="input" id="sm-team" placeholder="e.g., Ward Engineering Team A"></div>
+    <div class="field"><label>Update / Resolution Note</label><textarea class="textarea" id="sm-note" placeholder="Visible to citizen & supporters in notifications..."></textarea></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button type="button" class="btn btn-outline" id="sm-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="sm-save">Save &amp; Notify</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+window.FIXORA_DEFAULTS = {{ defaults|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+{% endblock %}

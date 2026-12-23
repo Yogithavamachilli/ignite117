@@ -1,0 +1,14 @@
+﻿user_code,full_name,email,phone,role,neighborhood,preferred_language,demo_password_hint
+ADM-001,K. Srinivas Rao (Municipal Commissioner Demo),admin@fixora.demo,+91-90000-00001,admin,Collectorate & Ring Road,en,FixoraAdmin@2026
+CIT-001,Ravi Kumar Korada,ravi.kumar@fixora.demo,+91-90000-00101,citizen,RTC Complex,en,Citizen@2026
+CIT-002,Lakshmi Narayana P.,lakshmi.p@fixora.demo,+91-90000-00102,citizen,RTC Complex,te,Citizen@2026
+CIT-003,Ananya Devi Challa,ananya.challa@fixora.demo,+91-90000-00103,citizen,Railway Station,en,Citizen@2026
+CIT-004,Venkata Sai Reddy,venkat.reddy@fixora.demo,+91-90000-00104,citizen,Balaji Nagar,te,Citizen@2026
+CIT-005,Priya Darshini M.,priya.m@fixora.demo,+91-90000-00105,citizen,Three Lantern Junction,en,Citizen@2026
+CIT-006,Suresh Babu Gedela,suresh.gedela@fixora.demo,+91-90000-00106,citizen,Dasannapeta,te,Citizen@2026
+CIT-007,Swathi Kothapalli,swathi.k@fixora.demo,+91-90000-00107,citizen,Phool Bagh,en,Citizen@2026
+CIT-008,Naveen Teja Varma,naveen.varma@fixora.demo,+91-90000-00108,citizen,Clock Tower & Fort Area,en,Citizen@2026
+CIT-009,Bhavani Prasad N.,bhavani.n@fixora.demo,+91-90000-00109,citizen,VUDA Colony,te,Citizen@2026
+CIT-010,Harika Srikanth,harika.s@fixora.demo,+91-90000-00110,citizen,Kotha Agraharam,en,Citizen@2026
+CIT-011,Mahesh Chandra B.,mahesh.b@fixora.demo,+91-90000-00111,citizen,Gajularega,en,Citizen@2026
+CIT-012,Padmavathi S.,padmavathi.s@fixora.demo,+91-90000-00112,citizen,Babametta,te,Citizen@2026

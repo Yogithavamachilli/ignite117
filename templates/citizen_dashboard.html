@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+{% block title %}Citizen Portal — FIXORA{% endblock %}
+{% block body %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-mark dark">F</div>
+      <div>
+        <span class="title">FIXORA</span>
+        <span class="sub">Vizianagaram Civic</span>
+      </div>
+    </div>
+
+    <button type="button" class="btn btn-teal sidebar-cta" id="btn-open-report">＋ <span data-i18n="report_issue">Report an Issue</span></button>
+
+    <ul class="nav-list">
+      <li><button type="button" class="nav-item active" data-tab="reports">📋 <span data-i18n="my_reports">My Reports</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="submit">📝 <span>Submit New Issue</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="joined">🤝 <span data-i18n="joined_incidents">Joined Incidents</span> <span class="nav-badge blue" id="badge-joined">0</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="notifications">🔔 <span data-i18n="notifications">Notifications</span> <span class="nav-badge" id="badge-notifs" style="display:none;">0</span></button></li>
+      <li><button type="button" class="nav-item" data-tab="profile">👤 <span data-i18n="profile">Profile</span></button></li>
+      {% if user.role == 'admin' %}
+      <li><a class="nav-item" href="/admin">🛡️ <span>Admin Control Room</span></a></li>
+      {% endif %}
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="user-pill">
+        <div class="avatar teal">{{ user.full_name[0]|upper }}</div>
+        <div class="user-pill-info">
+          <strong>{{ user.full_name }}</strong>
+          <span>{{ user.user_code }} • Citizen</span>
+        </div>
+      </div>
+      <button type="button" class="btn btn-outline btn-block btn-sm" id="btn-logout" data-i18n="logout">Log Out</button>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="btn btn-outline btn-sm mobile-menu-btn" id="btn-mobile-menu">☰</button>
+        <div class="topbar-search">
+          <span>🔍</span>
+          <input type="text" id="citizen-search" placeholder="Search your submitted reports...">
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button type="button" class="btn btn-outline btn-sm" data-lang-toggle>EN / తెలుగు</button>
+        <button type="button" class="btn btn-outline btn-sm" id="btn-bell">🔔 <span id="topbar-unread">0</span></button>
+        <button type="button" class="btn btn-teal btn-sm" id="btn-top-report">+ New Report</button>
+      </div>
+    </header>
+
+    <div class="synthetic-banner">
+      <span>⚠️ <strong>Demo Mode:</strong> Preloaded citizen records, complaints &amp; coordinates are synthetic demonstration data for Vizianagaram, AP.</span>
+      <span style="font-weight:600;">Logged in as {{ user.user_code }}</span>
+    </div>
+
+    <main class="page-content">
+      <!-- TAB 1: MY REPORTS -->
+      <section class="section-panel active" id="panel-reports">
+        <div class="page-header">
+          <div>
+            <h1>My Reports</h1>
+            <p>Manage and track civic issues you have submitted in Vizianagaram</p>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-top"><span>Total Submitted</span><span>📄</span></div><div class="kpi-value" id="kpi-total">0</div><div class="kpi-sub">Your independent history</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>In Progress</span><span>⚙️</span></div><div class="kpi-value" id="kpi-prog">0</div><div class="kpi-sub">Assigned / active work</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Pending Review</span><span>⏳</span></div><div class="kpi-value" id="kpi-pend">0</div><div class="kpi-sub">Submitted / verified / reopened</div></div>
+          <div class="kpi-card"><div class="kpi-top"><span>Resolved</span><span>✅</span></div><div class="kpi-value" id="kpi-res">0</div><div class="kpi-sub">Ready for your feedback</div></div>
+        </div>
+
+        <div class="grid-main-side">
+          <div>
+            <div class="card-header" style="margin-bottom:10px;">
+              <h3>Your Submitted Reports</h3>
+              <select class="select" id="citizen-status-filter" style="width:auto;padding:5px 10px;">
+                <option value="">All Statuses</option>
+                <option>Submitted</option><option>Under Review</option><option>Verified</option>
+                <option>Assigned</option><option>In Progress</option><option>Resolved</option>
+                <option>Reopened</option><option>Rejected</option>
+              </select>
+            </div>
+            <div class="report-card-grid" id="my-reports-grid">
+              <div class="empty-state">Loading your complaints...</div>
+            </div>
+          </div>
+
+          <aside class="card">
+            <div class="card-header">
+              <h3>Report Statistics</h3>
+              <span class="muted">Live DB summary</span>
+            </div>
+            <div id="citizen-stats-bars"></div>
+            <hr style="border:0;border-top:1px solid #e2e8f0;margin:14px 0;">
+            <h4 style="margin:0 0 8px;font-size:13.5px;">Quick Hackathon Demo Tips</h4>
+            <p style="font-size:12px;color:#475569;margin:0 0 8px;">
+              Try submitting a pothole complaint near <strong>RTC Complex</strong> in English, Telugu, or Tanglish (e.g., <em>"RTC bus stand pakkana pedda gunta undi"</em>).
+            </p>
+            <button type="button" class="btn btn-outline btn-sm btn-block" id="btn-fill-demo-pothole">Try Sample RTC Pothole Complaint</button>
+          </aside>
+        </div>
+      </section>
+
+      <!-- TAB 2: SUBMIT NEW ISSUE -->
+      <section class="section-panel" id="panel-submit">
+        <div class="page-header">
+          <div>
+            <h1>Submit a New Civic Issue</h1>
+            <p>Describe your issue in English, Telugu, or Telugu-English mixed. FIXORA AI checks nearby duplicates live!</p>
+          </div>
+        </div>
+
+        <div class="grid-main-side">
+          <form class="card" id="submit-complaint-form" enctype="multipart/form-data">
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="c-category">Complaint Category *</label>
+                <select class="select" id="c-category" name="category" required>
+                  {% for cat in categories %}
+                  <option value="{{ cat }}">{{ cat }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="field">
+                <label for="c-nb">Neighborhood / Area *</label>
+                <select class="select" id="c-nb" name="neighborhood" required>
+                  {% for nb in neighborhoods %}
+                  <option value="{{ nb.name }}" data-lat="{{ nb.lat }}" data-lon="{{ nb.lon }}">{{ nb.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="c-title">Issue Title * (English / తెలుగు / Tanglish)</label>
+              <input class="input" id="c-title" name="title" placeholder="e.g., Large pothole near RTC Complex bus stand" required>
+            </div>
+
+            <div class="field">
+              <label for="c-desc">Detailed Description *</label>
+              <textarea class="textarea" id="c-desc" name="description" placeholder="Describe the civic issue, urgency, and landmark..." required></textarea>
+            </div>
+
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="c-loc">Landmark / Street (Optional)</label>
+                <input class="input" id="c-loc" name="location_description" placeholder="e.g., Beside Out Gate">
+              </div>
+              <div class="field">
+                <label for="c-lat">Latitude</label>
+                <input class="input" id="c-lat" name="latitude" type="number" step="0.000001" value="18.112400" required>
+              </div>
+              <div class="field">
+                <label for="c-lon">Longitude</label>
+                <input class="input" id="c-lon" name="longitude" type="number" step="0.000001" value="83.401800" required>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="c-photo">Supporting Photograph (Optional — JPG, JPEG, PNG, max 5 MB)</label>
+              <input class="input" id="c-photo" name="photo" type="file" accept=".jpg,.jpeg,.png">
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+              <button type="button" class="btn btn-outline" id="btn-check-dup">🤖 Check AI Duplicates First</button>
+              <button type="submit" class="btn btn-primary" id="btn-submit-issue">Submit Complaint</button>
+            </div>
+          </form>
+
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="card" style="padding:12px;">
+              <div class="card-header" style="margin-bottom:8px;">
+                <h3>Pin Location on Map</h3>
+                <span class="muted">Click to set GPS</span>
+              </div>
+              <div id="submit-map" class="map-container" style="height:260px;"></div>
+            </div>
+
+            <div class="card" id="dup-results-card">
+              <div class="card-header">
+                <h3>🤖 AI Duplicate Recommendations</h3>
+                <span class="lang-pill" id="detected-lang-pill">Ready</span>
+              </div>
+              <div id="live-dup-list">
+                <p style="color:#64748b;font-size:12.5px;margin:0;">
+                  Enter an issue title &amp; description, then click <strong>Check AI Duplicates First</strong> (or just submit) to see semantically matching nearby incidents in Telugu, Tanglish, or English.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: JOINED INCIDENTS -->
+      <section class="section-panel" id="panel-joined">
+        <div class="page-header">
+          <div>
+            <h1>Joined Incidents</h1>
+            <p>Existing civic issues you supported — boosting their priority for municipal resolution</p>
+          </div>
+        </div>
+        <div class="report-card-grid" id="joined-grid"></div>
+      </section>
+
+      <!-- TAB 4: NOTIFICATIONS -->
+      <section class="section-panel" id="panel-notifications">
+        <div class="page-header">
+          <div>
+            <h1>Notifications</h1>
+            <p>Submission confirmations, duplicate alerts, status updates, and resolution notices</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="btn-mark-all-read">Mark All as Read</button>
+        </div>
+        <div class="card" id="notifications-list"></div>
+      </section>
+
+      <!-- TAB 5: PROFILE -->
+      <section class="section-panel" id="panel-profile">
+        <div class="page-header">
+          <div>
+            <h1>Citizen Profile</h1>
+            <p>Your private account details (visible only to you and municipal administrators)</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">Account Information</h3>
+            <table style="width:100%;font-size:13.5px;border-collapse:collapse;">
+              <tr><td style="padding:8px 0;color:#64748b;">User ID</td><td style="font-weight:600;">{{ user.user_code }}</td></tr>
+              <tr><td style="padding:8px 0;color:#64748b;">Full Name</td><td style="font-weight:600;">{{ user.full_name }}</td></tr>
+              <tr><td style="padding:8px 0;color:#64748b;">Email</td><td>{{ user.email }}</td></tr>
+              <tr><td style="padding:8px 0;color:#64748b;">Registered Mobile</td><td>{{ user.phone }}</td></tr>
+              <tr><td style="padding:8px 0;color:#64748b;">Neighborhood</td><td>{{ user.neighborhood or "Vizianagaram" }}</td></tr>
+              <tr><td style="padding:8px 0;color:#64748b;">Role</td><td><span class="badge badge-submitted">{{ user.role|upper }}</span></td></tr>
+              <tr><td style="padding:8px 0;color:#64748b;">Account Type</td><td>{{ "Synthetic Demonstration User" if user.is_synthetic else "Registered User" }}</td></tr>
+              <tr><td style="padding:8px 0;color:#64748b;">Member Since</td><td>{{ user.created_at[:10] }}</td></tr>
+            </table>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Your Resolution Feedback History</h3>
+            <div id="citizen-feedback-history"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Feedback / Reopen Modal -->
+<div class="modal-backdrop" id="feedback-modal">
+  <div class="modal-box">
+    <h3 style="margin-top:0;">Resolution Feedback — <span id="fb-code"></span></h3>
+    <p style="font-size:13px;color:#475569;margin-top:0;">Confirm whether the municipal team resolved this issue, rate satisfaction, or reopen if it persists.</p>
+    <input type="hidden" id="fb-cid">
+    <div class="field">
+      <label>Was the issue properly resolved?</label>
+      <select class="select" id="fb-confirmed">
+        <option value="1">Yes — Confirmed Resolved</option>
+        <option value="0">No — Issue Persists (Reopen option below)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Satisfaction Rating</label>
+      <div style="display:flex;gap:6px;" id="fb-stars">
+        {% for s in [1,2,3,4,5] %}
+        <button type="button" class="star-btn {% if s == 4 %}active{% endif %}" data-star="{{ s }}">{{ s }} ★</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="field">
+      <label>Comments (Optional)</label>
+      <textarea class="textarea" id="fb-comments" placeholder="Share feedback on repair quality or timeliness..."></textarea>
+    </div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:14px;">
+      <input type="checkbox" id="fb-reopen"> Also reopen this complaint if the issue persists
+    </label>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button type="button" class="btn btn-outline" id="fb-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="fb-submit">Submit Feedback</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+window.FIXORA_USER = {{ user|tojson }};
+</script>
+<script src="{{ url_for('static', filename='js/citizen.js') }}"></script>
+{% endblock %}
